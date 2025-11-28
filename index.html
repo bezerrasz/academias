@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestão - MegaFit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #111827; }
+        .modal-backdrop { background-color: rgba(0, 0, 0, 0.7); }
+        .modal { transition: opacity 0.3s ease, transform 0.3s ease; }
+        .tab-button.active { background-color: #06b6d4; color: white; }
+        .tab-button { transition: background-color 0.2s ease-in-out; }
+        .content-section { display: none; }
+        .content-section.active { display: block; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        .modal-body { max-height: 70vh; overflow-y: auto; }
+        .filter-input {
+            background-color: #374151; /* bg-gray-700 */
+            border: 1px solid #4b5563; /* border-gray-600 */
+            border-radius: 0.5rem;
+            padding: 0.5rem 1rem;
+            color: white;
+            min-width: 200px;
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-white">
+                <i class="fas fa-cogs text-cyan-400"></i>
+                Sistema de Gestão <span class="text-cyan-400">MegaFit</span>
+            </h1>
+            <p class="text-gray-400 mt-2">Gerencie todos os aspectos da sua rede de academias.</p>
+        </header>
+
+        <div class="mb-8 bg-gray-800 rounded-lg p-2 flex flex-wrap justify-center gap-2">
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="alunos"><i class="fas fa-users mr-2"></i>Alunos</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="filiais"><i class="fas fa-store mr-2"></i>Filiais</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="equipamentos"><i class="fas fa-dumbbell mr-2"></i>Equipamentos</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="planos"><i class="fas fa-tags mr-2"></i>Planos</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="filial_equipamentos"><i class="fas fa-inventory mr-2"></i>Inventário</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="exercicios"><i class="fas fa-running mr-2"></i>Exercícios</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="rotinas"><i class="fas fa-clipboard-list mr-2"></i>Rotinas</button>
+            <button class="tab-button py-2 px-4 rounded-md font-semibold text-gray-300 hover:bg-gray-700" data-tab="acessos"><i class="fas fa-id-card mr-2"></i>Acessos</button>
+        </div>
+
+        <main>
+            <section id="alunos-section" class="content-section"></section>
+            <section id="filiais-section" class="content-section"></section>
+            <section id="equipamentos-section" class="content-section"></section>
+            <section id="planos-section" class="content-section"></section>
+            <section id="filial_equipamentos-section" class="content-section"></section>
+            <section id="exercicios-section" class="content-section"></section>
+            <section id="rotinas-section" class="content-section"></section>
+            <section id="acessos-section" class="content-section"></section>
+        </main>
+    </div>
+
+    <div id="edit-modal" class="fixed inset-0 z-50 items-center justify-center hidden modal-backdrop">
+        <div id="edit-modal-content" class="bg-gray-800 rounded-lg shadow-2xl p-6 w-full max-w-lg mx-4 modal transform scale-95 opacity-0"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3001/api';
+        const localData = {
+            filiais: [],
+            planos: [],
+            equipamentos: [],
+            alunos: [],
+            rotinas: []
+        };
+
+        const entities = {
+            alunos: {
+                id: 'aluno', title: 'Alunos', endpoint: 'alunos',
+                columns: ['Nome', 'Email', 'CPF', 'Plano', 'Filial', 'Status', 'Matrícula'],
+                fields: [
+                    { id: 'nome', placeholder: 'Nome Completo', required: true },
+                    { id: 'email', placeholder: 'E-mail', type: 'email', required: true },
+                    { id: 'cpf', placeholder: 'CPF (xxx.xxx.xxx-xx)', required: true },
+                    { id: 'data_nascimento', type: 'date', required: true },
+                    { id: 'filial_id', placeholder: 'Selecione a Filial', type: 'select', options_from: 'filiais', required: true},
+                    { id: 'plano_id', placeholder: 'Selecione o Plano', type: 'select', options_from: 'planos', required: true },
+                    { id: 'status_pagamento', placeholder: 'Status do Pagamento', type: 'select', options_from: 'status_pagamento', required: true}
+                ],
+                filters: [
+                    { id: 'nome_like', label: 'Nome', type: 'text' },
+                    { id: 'email_like', label: 'Email', type: 'text' },
+                    { id: 'cpf', label: 'CPF', type: 'text' },
+                    { id: 'status_pagamento', label: 'Status Pagamento', type: 'select', options_from: 'status_pagamento' },
+                    { id: 'filial_id', label: 'Filial', type: 'select', options_from: 'filiais' }
+                ],
+                renderRow: (aluno) => `<td>${aluno.nome}</td><td class="text-gray-400">${aluno.email}</td><td class="text-gray-400">${aluno.cpf}</td><td>${localData.planos.find(p => p.id === aluno.plano_id)?.nome || 'N/A'}</td><td>${localData.filiais.find(f => f.id === aluno.filial_id)?.nome || 'N/A'}</td><td><span class="px-2 py-1 text-xs font-semibold rounded-full ${aluno.status_pagamento === 'Em dia' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">${aluno.status_pagamento}</span></td><td>${new Date(aluno.data_matricula).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</td>`
+            },
+            filiais: {
+                id: 'filial', title: 'Filiais', endpoint: 'filiais',
+                columns: ['Nome', 'Endereço', 'Data de Inauguração'],
+                fields: [
+                    { id: 'nome', placeholder: 'Nome da Filial', required: true },
+                    { id: 'endereco', placeholder: 'Endereço Completo', required: true },
+                    { id: 'data_inauguracao', placeholder: 'Data de Inauguração', type: 'date', required: true },
+                    { id: 'academia_id', type: 'hidden', value: 1 }
+                ],
+                filters: [ { id: 'nome_like', label: 'Nome', type: 'text' } ],
+                renderRow: (filial) => `<td>${filial.nome}</td><td class="text-gray-400">${filial.endereco}</td><td>${new Date(filial.data_inauguracao).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</td>`
+            },
+            equipamentos: {
+                id: 'equipamento', title: 'Equipamentos', endpoint: 'equipamentos',
+                columns: ['Nome', 'Tipo', 'Marca'],
+                 fields: [
+                    { id: 'nome', placeholder: 'Nome do Equipamento', required: true },
+                    { id: 'tipo', placeholder: 'Tipo (ex: Cardiovascular)', required: true },
+                    { id: 'marca', placeholder: 'Marca do Equipamento', required: true },
+                ],
+                filters: [
+                    { id: 'nome_like', label: 'Nome', type: 'text' },
+                    { id: 'tipo_like', label: 'Tipo', type: 'text' },
+                    { id: 'marca_like', label: 'Marca', type: 'text' }
+                ],
+                renderRow: (equip) => `<td>${equip.nome}</td><td>${equip.tipo}</td><td class="text-gray-400">${equip.marca}</td>`
+            },
+            planos: {
+                id: 'plano', title: 'Planos', endpoint: 'planos',
+                columns: ['Nome', 'Valor Mensal', 'Duração (Meses)', 'Descrição'],
+                fields: [
+                    { id: 'nome', placeholder: 'Nome do Plano', required: true },
+                    { id: 'valor', placeholder: 'Valor (ex: 99.90)', type: 'number', step: '0.01', required: true },
+                    { id: 'duracao_meses', placeholder: 'Duração em Meses', type: 'number', required: true },
+                    { id: 'descricao', placeholder: 'Descrição do Plano', type: 'textarea', class: 'md:col-span-2 lg:col-span-3' }
+                ],
+                filters: [ { id: 'nome_like', label: 'Nome', type: 'text' } ],
+                renderRow: (plano) => `<td>${plano.nome}</td><td>R$ ${parseFloat(plano.valor).toFixed(2)}</td><td>${plano.duracao_meses}</td><td class="text-gray-400 max-w-xs truncate">${plano.descricao}</td>`
+            },
+            filial_equipamentos: {
+                id: 'filial_equipamento', title: 'Inventário', endpoint: 'filial_equipamentos',
+                columns: ['Filial', 'Equipamento', 'Quantidade', 'Estado', 'Data Aquisição'],
+                fields: [
+                     { id: 'filial_id', placeholder: 'Selecione a Filial', type: 'select', options_from: 'filiais', required: true},
+                     { id: 'equipamento_id', placeholder: 'Selecione o Equipamento', type: 'select', options_from: 'equipamentos', required: true},
+                     { id: 'quantidade', placeholder: 'Quantidade', type: 'number', required: true },
+                     { id: 'estado', placeholder: 'Estado do Equipamento', type: 'select', options_from: 'estado', required: true },
+                     { id: 'data_aquisicao', placeholder: 'Data de Aquisição', type: 'date', required: true }
+                ],
+                filters: [
+                    { id: 'filial_id', label: 'Filial', type: 'select', options_from: 'filiais' },
+                    { id: 'equipamento_id', label: 'Equipamento', type: 'select', options_from: 'equipamentos' },
+                    { id: 'estado', label: 'Estado', type: 'select', options_from: 'estado' }
+                ],
+                renderRow: (item) => `<td>${localData.filiais.find(f => f.id === item.filial_id)?.nome || 'N/A'}</td><td>${localData.equipamentos.find(e => e.id === item.equipamento_id)?.nome || 'N/A'}</td><td>${item.quantidade}</td><td><span class="px-2 py-1 text-xs font-semibold rounded-full ${item.estado === 'Novo' ? 'bg-blue-500/20 text-blue-400' : 'bg-yellow-500/20 text-yellow-400'}">${item.estado}</span></td><td>${new Date(item.data_aquisicao).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</td>`
+            },
+            exercicios: {
+                id: 'exercicio', title: 'Exercícios', endpoint: 'exercicios',
+                columns: ['Nome', 'Grupo Muscular'],
+                fields: [
+                    { id: 'nome', placeholder: 'Nome do Exercício', required: true, class:'md:col-span-2' },
+                    { id: 'grupo_muscular', placeholder: 'Grupo Muscular', required: true, class:'md:col-span-2' },
+                ],
+                filters: [
+                    { id: 'nome_like', label: 'Nome do Exercício', type: 'text' },
+                    { id: 'grupo_muscular_like', label: 'Grupo Muscular', type: 'text' },
+                ],
+                renderRow: (item) => `<td>${item.nome}</td><td>${item.grupo_muscular}</td>`
+            },
+            rotinas: {
+                id: 'rotina', title: 'Rotinas de Treino', endpoint: 'rotinas',
+                columns: ['Aluno', 'Nome da Rotina', 'Data de Início', 'Status'],
+                fields: [
+                    { id: 'aluno_id', placeholder: 'Selecione o Aluno', type: 'select', options_from: 'alunos', required: true },
+                    { id: 'nome', placeholder: 'Nome da Rotina (ex: Hipertrofia ABC)', required: true },
+                    { id: 'data_inicio', type: 'date', required: true },
+                    { id: 'ativa', placeholder: 'Status', type: 'select', options_from: 'boolean_status', required: true }
+                ],
+                filters: [
+                    { id: 'aluno_id', label: 'Aluno', type: 'select', options_from: 'alunos' },
+                    { id: 'ativa', label: 'Status', type: 'select', options_from: 'boolean_status' }
+                ],
+                renderRow: (item) => `<td>${localData.alunos.find(a => a.id === item.aluno_id)?.nome || 'N/A'}</td><td>${item.nome}</td><td>${new Date(item.data_inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</td><td>${item.ativa ? 'Ativa' : 'Inativa'}</td>`
+            },
+            acessos: {
+                id: 'acesso', title: 'Histórico de Acessos', endpoint: 'acessos',
+                columns: ['Aluno', 'Filial', 'Entrada', 'Saída'],
+                isReadOnly: true, // Indica que não haverá formulário de adição nem botões de ação
+                filters: [
+                    { id: 'aluno_id', label: 'Aluno', type: 'select', options_from: 'alunos' },
+                    { id: 'filial_id', label: 'Filial', type: 'select', options_from: 'filiais' },
+                ],
+                renderRow: (item) => `<td>${localData.alunos.find(a => a.id === item.aluno_id)?.nome || 'N/A'}</td><td>${localData.filiais.find(f => f.id === item.filial_id)?.nome || 'N/A'}</td><td>${new Date(item.data_hora_entrada).toLocaleString('pt-BR')}</td><td>${item.data_hora_saida ? new Date(item.data_hora_saida).toLocaleString('pt-BR') : 'Ainda na academia'}</td>`
+            }
+        };
+        
+        // --- LÓGICA DE API E RENDERIZAÇÃO ---
+        async function apiRequest(endpoint, method = 'GET', body = null) {
+            const options = { method, headers: { 'Content-Type': 'application/json' } };
+            if (body) options.body = JSON.stringify(body);
+            try {
+                const response = await fetch(`${API_URL}/${endpoint}`, options);
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ message: 'Erro desconhecido' }));
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                }
+                if (method === 'DELETE' || response.status === 204) return;
+                return response.json();
+            } catch (error) {
+                console.error(`Falha na API para ${method} ${endpoint}:`, error);
+                alert(`Erro: ${error.message}`);
+                throw error;
+            }
+        }
+
+        const renderTable = async (entityKey, filters = {}) => {
+            const entity = entities[entityKey];
+            const tableBody = document.getElementById(`${entity.id}-table-body`);
+            if (!tableBody) return;
+            tableBody.innerHTML = `<tr><td colspan="${entity.columns.length + 1}" class="text-center py-4 px-6 text-gray-400">Carregando...</td></tr>`;
+            try {
+                const queryParams = new URLSearchParams(filters);
+                const data = await apiRequest(`${entity.endpoint}?${queryParams}`);
+                tableBody.innerHTML = '';
+                if (data.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="${entity.columns.length + 1}" class="text-center py-4 px-6 text-gray-500">Nenhum resultado encontrado.</td></tr>`;
+                    return;
+                }
+                data.forEach(item => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-700/50 transition-colors duration-200';
+                    const actionButtons = entity.isReadOnly ? '' : `<td class="py-4 px-6 text-center"><button onclick="openEditModal('${entityKey}', ${item.id})" class="text-blue-400 hover:text-blue-300 mr-4" title="Editar"><i class="fas fa-edit"></i></button><button onclick="deleteItem('${entityKey}', ${item.id})" class="text-red-500 hover:text-red-400" title="Excluir"><i class="fas fa-trash"></i></button></td>`;
+                    row.innerHTML = `${entity.renderRow(item)}${actionButtons}`;
+                    row.querySelectorAll('td').forEach(td => td.classList.add('py-4', 'px-6'));
+                    tableBody.appendChild(row);
+                });
+            } catch (error) {
+                tableBody.innerHTML = `<tr><td colspan="${entity.columns.length + 1}" class="text-center py-4 px-6 text-red-400">Erro ao carregar dados.</td></tr>`;
+            }
+        };
+
+        const generateFormField = ({ id, placeholder, type = 'text', required = true, options_from = null, value = null, class: className = '' }) => {
+            const requiredAttr = required ? 'required' : '';
+            let valueAttr = value ? `value="${value}"` : '';
+             if (type === 'date' && value) {
+                valueAttr = `value="${new Date(value).toISOString().split('T')[0]}"`;
+            }
+            const baseClasses = "w-full bg-gray-700 border border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-cyan-500 focus:outline-none";
+
+            if (type === 'hidden') return `<input type="hidden" id="${id}" name="${id}" ${valueAttr}>`;
+            if (type === 'textarea') return `<textarea id="${id}" name="${id}" placeholder="${placeholder}" class="${baseClasses} ${className}" ${requiredAttr}>${value || ''}</textarea>`;
+            if (type === 'select') {
+                return `<select id="${id}" name="${id}" class="${baseClasses}" ${requiredAttr}>
+                           <option value="">${placeholder}</option>
+                           ${getOptionsForSelect(options_from)}
+                        </select>`;
+            }
+            return `<input type="${type}" id="${id}" name="${id}" placeholder="${placeholder}" class="${baseClasses} ${type==='date' ? 'text-gray-400' : ''} ${className}" ${requiredAttr} ${valueAttr}>`;
+        };
+
+        const getOptionsForSelect = (source) => {
+             if (!source) return '';
+             let data = [];
+             if (source === 'filiais') data = localData.filiais;
+             else if (source === 'planos') data = localData.planos;
+             else if (source === 'equipamentos') data = localData.equipamentos;
+             else if (source === 'alunos') data = localData.alunos;
+             else if (source === 'estado') data = [{id: 'Novo', nome: 'Novo'}, {id: 'Em Manutenção', nome: 'Em Manutenção'}, {id: 'Quebrado', nome: 'Quebrado'}];
+             else if (source === 'status_pagamento') data = [{id: 'Em dia', nome: 'Em dia'}, {id: 'Atrasado', nome: 'Atrasado'}];
+             else if (source === 'boolean_status') data = [{id: 1, nome: 'Ativa'}, {id: 0, nome: 'Inativa'}];
+             
+             return data.map(item => `<option value="${item.id}">${item.nome}</option>`).join('');
+        };
+        
+        // --- FUNÇÕES DE AÇÃO E EVENTOS ---
+        
+        function handleFilterChange(entityKey) {
+            const form = document.getElementById(`filter-form-${entityKey}`);
+            const formData = new FormData(form);
+            const filters = {};
+            for (const [key, value] of formData.entries()) {
+                if (value) filters[key] = value;
+            }
+            renderTable(entityKey, filters);
+        }
+
+        window.deleteItem = async (entityKey, id) => {
+            const entity = entities[entityKey];
+            if (confirm(`Tem certeza que deseja excluir este item da lista de ${entity.title}?`)) {
+                try {
+                    await apiRequest(`${entity.endpoint}/${id}`, 'DELETE');
+                    handleFilterChange(entityKey);
+                } catch (error) {}
+            }
+        };
+
+        window.openEditModal = async (entityKey, id) => {
+            const entity = entities[entityKey];
+            try {
+                const itemData = await apiRequest(`${entity.endpoint}/${id}`);
+                const modalContent = document.getElementById('edit-modal-content');
+                
+                modalContent.innerHTML = `
+                    <h2 class="text-2xl font-semibold mb-6 text-white">Editar ${entity.title.slice(0, -1)}</h2>
+                    <form id="edit-form" class="modal-body"><div class="grid grid-cols-1 md:grid-cols-2 gap-4">${entity.fields.map(field => generateFormField({...field, value: itemData[field.id]})).join('')}</div></form>
+                    <div class="flex justify-end mt-6 space-x-4">
+                        <button type="button" onclick="closeEditModal()" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg">Cancelar</button>
+                        <button type="button" onclick="saveEditForm('${entityKey}', ${id})" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-2 px-4 rounded-lg"><i class="fas fa-save mr-2"></i>Salvar</button>
+                    </div>`;
+
+                entity.fields.filter(f => f.type === 'select').forEach(field => {
+                    document.querySelector(`#edit-form #${field.id}`).value = itemData[field.id];
+                });
+                if (itemData['descricao']) document.querySelector(`#edit-form #descricao`).value = itemData['descricao'];
+                
+                const modal = document.getElementById('edit-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => modal.querySelector('.modal').classList.remove('scale-95', 'opacity-0'), 10);
+            } catch (error) {}
+        };
+        
+        window.saveEditForm = async (entityKey, id) => {
+            const form = document.getElementById('edit-form');
+            const formData = new FormData(form);
+            const updatedItem = Object.fromEntries(formData.entries());
+            try {
+                await apiRequest(`${entities[entityKey].endpoint}/${id}`, 'PUT', updatedItem);
+                closeEditModal();
+                handleFilterChange(entityKey);
+            } catch (error) {}
+        };
+
+        window.closeEditModal = () => {
+            const modal = document.getElementById('edit-modal');
+            modal.querySelector('.modal').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.getElementById('edit-modal-content').innerHTML = '';
+            }, 300);
+        };
+        
+        // --- INICIALIZAÇÃO DA APLICAÇÃO ---
+        async function initialize() {
+            try {
+                [localData.filiais, localData.planos, localData.equipamentos, localData.alunos] = await Promise.all([
+                    apiRequest('filiais'), apiRequest('planos'), apiRequest('equipamentos'), apiRequest('alunos')
+                ]);
+            } catch(error) {
+                alert('Erro fatal ao carregar dados iniciais. Verifique a conexão com o backend e recarregue a página.');
+                return;
+            }
+
+            for (const key in entities) {
+                const entity = entities[key];
+                const section = document.getElementById(`${key}-section`);
+                if(section) {
+                    const addFormHTML = entity.isReadOnly ? '' : `
+                        <div class="bg-gray-800 p-6 rounded-lg shadow-lg mb-8">
+                            <h2 class="text-2xl font-semibold mb-4 text-white">Adicionar ${entity.title.slice(0, -1)}</h2>
+                            <form id="add-${entity.id}-form" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">${entity.fields.map(generateFormField).join('')}<button type="submit" class="bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-4 rounded-lg col-span-1 md:col-span-2 lg:col-span-1 flex items-center justify-center"><i class="fas fa-plus mr-2"></i>Adicionar</button></form>
+                        </div>`;
+                    
+                    const filtersHTML = entity.filters.map(filter => `
+                        <div class="flex flex-col">
+                            <label for="filter-${filter.id}" class="text-sm font-medium text-gray-400 mb-1">${filter.label}</label>
+                            ${filter.type === 'select' ? 
+                                `<select name="${filter.id}" id="filter-${filter.id}" class="filter-input"><option value="">Todos</option>${getOptionsForSelect(filter.options_from)}</select>` :
+                                `<input type="text" name="${filter.id}" id="filter-${filter.id}" class="filter-input" placeholder="${filter.label}..."/>`
+                            }
+                        </div>
+                    `).join('');
+
+                    section.innerHTML = `
+                        ${addFormHTML}
+                        <div class="bg-gray-800 rounded-lg shadow-lg overflow-hidden">
+                            <div class="p-6 border-b border-gray-700">
+                                <h2 class="text-2xl font-semibold text-white mb-4">Lista de ${entity.title}</h2>
+                                <form id="filter-form-${key}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                                    ${filtersHTML}
+                                </form>
+                            </div>
+                            <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-gray-700 text-gray-300 uppercase text-sm"><tr>${entity.columns.map(col => `<th class="py-3 px-6">${col}</th>`).join('')}<th class="py-3 px-6 text-center">${entity.isReadOnly ? '' : 'Ações'}</th></tr></thead><tbody id="${entity.id}-table-body" class="divide-y divide-gray-700"></tbody></table></div>
+                        </div>`;
+                }
+            }
+
+            for (const key in entities) {
+                const entity = entities[key];
+                if (!entity.isReadOnly) {
+                    const addForm = document.getElementById(`add-${entity.id}-form`);
+                    if(addForm){
+                        addForm.addEventListener('submit', async (e) => {
+                            e.preventDefault();
+                            const formData = new FormData(addForm);
+                            const newItem = Object.fromEntries(formData.entries());
+                            try {
+                                await apiRequest(entity.endpoint, 'POST', newItem);
+                                handleFilterChange(key);
+                                addForm.reset();
+                            } catch (error) {}
+                        });
+                    }
+                }
+                const filterForm = document.getElementById(`filter-form-${key}`);
+                if (filterForm) {
+                    filterForm.addEventListener('input', () => handleFilterChange(key));
+                }
+            }
+            
+            const tabButtons = document.querySelectorAll('.tab-button');
+            function switchTab(tab) {
+                tabButtons.forEach(button => button.classList.remove('active'));
+                document.querySelectorAll('.content-section').forEach(section => section.classList.remove('active'));
+                const tabKey = tab.getAttribute('data-tab');
+                document.getElementById(`${tabKey}-section`).classList.add('active');
+                tab.classList.add('active');
+                handleFilterChange(tabKey);
+            }
+            tabButtons.forEach(button => button.addEventListener('click', () => switchTab(button)));
+            switchTab(tabButtons[0]);
+        }
+
+        document.addEventListener('DOMContentLoaded', initialize);
+    </script>
+</body>
+</html>
